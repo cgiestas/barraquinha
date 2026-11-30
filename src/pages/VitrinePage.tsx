@@ -70,15 +70,20 @@ export function VitrinePage({
     return ['Todos', ...categorias]
   }, [products])
 
-  const visibleProducts = useMemo(
-    () =>
-      products.filter(
-        (product) =>
-          (filter === 'Todos' || product.category === filter) &&
-          product.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
-      ),
-    [filter, products, query],
-  )
+  const visibleProducts = useMemo(() => {
+    const termo = query.trim().toLocaleLowerCase()
+    return products.filter((product) => {
+        const bateCategoria = filter === 'Todos' || product.category === filter
+        if (!termo) return bateCategoria
+
+        const bateTexto =
+        product.name.toLocaleLowerCase().includes(termo) ||
+        product.category.toLocaleLowerCase().includes(termo) ||
+        product.tag.toLocaleLowerCase().includes(termo)
+
+        return bateCategoria && bateTexto
+        })
+    }, [filter, products, query])
 
   const handleUploadFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -133,7 +138,13 @@ export function VitrinePage({
             <Icon name="search" size={19} />
             <input
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                const valor = event.target.value
+                setQuery(valor)
+                if (valor.trim().length === 1) {
+                    document.getElementById('produtos')?.scrollIntoView({ behavior: 'smooth' })
+                }
+                }}
               placeholder="Buscar nessa barraquinha"
               aria-label="Buscar produtos"
             />
@@ -190,7 +201,7 @@ export function VitrinePage({
           </div>
 
           <div className="profile-copy">
-            <div className="eyebrow">Artesã verificada · {localidadeTexto}</div>
+            <div className="eyebrow">{localidadeTexto}</div>
             <h1>{config.nomeMarca}</h1>
             <p className="subtitle">{config.subtitulo}</p>
             <p className="bio">{config.bio}</p>

@@ -76,7 +76,7 @@ export function ConfiguracoesPage({
 
       <main className="mx-auto max-w-5xl space-y-8 px-4 pt-10 sm:px-6">
         <div>
-          <p className="eyebrow">Painel do Artesão</p>
+          <p className="eyebrow">Painel do ão</p>
           <h1 className="font-display text-4xl font-bold tracking-tight">Configurar minha barraquinha</h1>
           <p className="mt-2 text-sm opacity-75">
             Edite as informações do seu perfil, sua agenda de feiras e a paleta de cores da página.
