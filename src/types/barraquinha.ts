@@ -16,6 +16,8 @@ export type IconName =
   | 'help'
   | 'trash'
   | 'plus'
+  | 'edit'
+  | 'user'
 
 export interface Produto {
   id: string
@@ -29,12 +31,22 @@ export interface Produto {
   row?: number
 }
 
+export interface RedesSociais {
+  instagram: string
+  facebook: string
+  tiktok: string
+  whatsapp: string
+}
+
 export interface ConfigBarraquinha {
   nomeMarca: string
   subtitulo: string
   bio: string
   estado: string
   cidade: string
+  avatarUrl?: string
+  corToldo: string
+  redes: RedesSociais
   feiraAtiva: boolean
   feiraNome: string
   feiraDias: string
@@ -43,7 +55,11 @@ export interface ConfigBarraquinha {
   temaProdutoId: string | null
 }
 
-export interface UsuarioArtesao {
+export interface Artesao {
+  id: string
   nome: string
   email: string
+  senha: string
+  config: ConfigBarraquinha
+  products: Produto[]
 }

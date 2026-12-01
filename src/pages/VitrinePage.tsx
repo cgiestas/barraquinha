@@ -3,20 +3,43 @@ import { Link } from 'react-router-dom'
 import produtosImg from '../assets/produtos-artesanais.png'
 import { Icon } from '../components/Icon'
 import { SideMenu } from '../components/SideMenu'
-import type { ConfigBarraquinha, IconName, Produto, UsuarioArtesao } from '../types/barraquinha'
+import type { Artesao, IconName, Produto } from '../types/barraquinha'
 
 interface VitrinePageProps {
-  config: ConfigBarraquinha
-  products: Produto[]
-  onAddProduct: (novo: Produto) => void
-  onRemoveProduct: (id: string) => void
+  artesao: Artesao
+  usuarioLogado: Artesao | null
+  onLogout: () => void
+  onAddProduct: (artesaoId: string, novo: Produto) => void
+  onEditProduct: (artesaoId: string, produtoAtualizado: Produto) => void
+  onRemoveProduct: (artesaoId: string, produtoId: string) => void
   favorites: string[]
   onToggleFavorite: (id: string) => void
-  usuario: UsuarioArtesao | null
-  onLogout: () => void
   darkMode: boolean
   onToggleDarkMode: () => void
   hasDynamicTheme: boolean
+}
+
+function normalizarUrlRede(valor: string, tipo: IconName): string | null {
+  const limpo = valor.trim()
+  if (!limpo) return null
+
+  if (tipo === 'whatsapp') {
+    const apenasDigitos = limpo.replace(/\D/g, '')
+    if (!apenasDigitos) return null
+    const numeroComPais = apenasDigitos.length <= 11 ? `55${apenasDigitos}` : apenasDigitos
+    return `https://wa.me/${numeroComPais}`
+  }
+
+  if (limpo.startsWith('http://') || limpo.startsWith('https://')) {
+    return limpo
+  }
+
+  const usuarioSemArroba = limpo.replace(/^@/, '')
+  if (tipo === 'instagram') return `https://instagram.com/${usuarioSemArroba}`
+  if (tipo === 'tiktok') return `https://tiktok.com/@${usuarioSemArroba}`
+  if (tipo === 'facebook') return `https://facebook.com/${usuarioSemArroba}`
+
+  return `https://${limpo}`
 }
 
 function ProductImage({ product }: { product: Produto }) {
@@ -41,29 +64,33 @@ function ProductImage({ product }: { product: Produto }) {
 }
 
 export function VitrinePage({
-  config,
-  products,
+  artesao,
+  usuarioLogado,
+  onLogout,
   onAddProduct,
+  onEditProduct,
   onRemoveProduct,
   favorites,
   onToggleFavorite,
-  usuario,
-  onLogout,
   darkMode,
   onToggleDarkMode,
   hasDynamicTheme,
 }: VitrinePageProps) {
+  const { config, products } = artesao
+  const ehDonoDaBarraquinha = Boolean(usuarioLogado && usuarioLogado.id === artesao.id)
+
   const [menuOpen, setMenuOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('Todos')
 
-  // Estados do formulário de adicionar peça (visível apenas para usuarioArtesao)
   const [formAberto, setFormAberto] = useState(false)
   const [nomePeca, setNomePeca] = useState('')
   const [categoriaPeca, setCategoriaPeca] = useState('Cerâmica')
   const [precoPeca, setPrecoPeca] = useState('')
   const [tagPeca, setTagPeca] = useState('Novo')
   const [fotoPecaUrl, setFotoPecaUrl] = useState('')
+
+  const [editandoPeca, setEditandoPeca] = useState<Produto | null>(null)
 
   const filters = useMemo(() => {
     const categorias = Array.from(new Set(products.map((p) => p.category)))
@@ -73,17 +100,17 @@ export function VitrinePage({
   const visibleProducts = useMemo(() => {
     const termo = query.trim().toLocaleLowerCase()
     return products.filter((product) => {
-        const bateCategoria = filter === 'Todos' || product.category === filter
-        if (!termo) return bateCategoria
+      const bateCategoria = filter === 'Todos' || product.category === filter
+      if (!termo) return bateCategoria
 
-        const bateTexto =
+      const bateTexto =
         product.name.toLocaleLowerCase().includes(termo) ||
         product.category.toLocaleLowerCase().includes(termo) ||
         product.tag.toLocaleLowerCase().includes(termo)
 
-        return bateCategoria && bateTexto
-        })
-    }, [filter, products, query])
+      return bateCategoria && bateTexto
+    })
+  }, [filter, products, query])
 
   const handleUploadFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -95,7 +122,7 @@ export function VitrinePage({
     e.preventDefault()
     if (!nomePeca.trim() || !precoPeca.trim()) return
 
-    onAddProduct({
+    onAddProduct(artesao.id, {
       id: `peca-${Date.now()}`,
       name: nomePeca.trim(),
       category: categoriaPeca.trim() || 'Artesanato',
@@ -113,39 +140,76 @@ export function VitrinePage({
     setFormAberto(false)
   }
 
+  const handleSalvarEdicao = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editandoPeca || !editandoPeca.name.trim() || !editandoPeca.price.trim()) return
+
+    onEditProduct(artesao.id, {
+      ...editandoPeca,
+      name: editandoPeca.name.trim(),
+      category: editandoPeca.category.trim() || 'Artesanato',
+      price: editandoPeca.price.startsWith('R$') ? editandoPeca.price.trim() : `R$ ${editandoPeca.price.trim()}`,
+      tag: editandoPeca.tag.trim(),
+    })
+
+    setEditandoPeca(null)
+  }
+
+  const linksSociais = useMemo(() => {
+    const lista: { nome: IconName; href: string }[] = []
+    const redesMap: [IconName, string][] = [
+      ['instagram', config.redes.instagram],
+      ['facebook', config.redes.facebook],
+      ['tiktok', config.redes.tiktok],
+      ['whatsapp', config.redes.whatsapp],
+    ]
+
+    for (const [nome, valor] of redesMap) {
+      const href = normalizarUrlRede(valor, nome)
+      if (href) lista.push({ nome, href })
+    }
+
+    return lista
+  }, [config.redes])
+
+  const whatsappBaseUrl = normalizarUrlRede(config.redes.whatsapp, 'whatsapp')
+
   const inicialMarca = config.nomeMarca.trim().charAt(0).toUpperCase() || 'B'
-  const localidadeTexto = config.cidade && config.estado ? `${config.cidade}, ${config.estado}` : config.cidade || config.estado
+  const localidadeTexto =
+    config.cidade && config.estado ? `${config.cidade}, ${config.estado}` : config.cidade || config.estado
 
   return (
     <>
       <SideMenu
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
-        usuario={usuario}
+        usuario={usuarioLogado}
         onLogout={onLogout}
         hasDynamicTheme={hasDynamicTheme}
       />
 
       <header className="sticky top-0 z-30 border-b border-current/10 backdrop-blur-xl transition-colors duration-500">
-        <div className="mx-auto flex h-[76px] max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-10">
+        <div className="mx-auto flex h-[76px] max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-6 lg:px-10">
           <button className="icon-button shrink-0" onClick={() => setMenuOpen(true)} aria-label="Abrir menu">
             <Icon name="menu" size={23} />
           </button>
+
           <Link to="/" className="font-display hidden text-[27px] tracking-[-.03em] sm:block">
             Barraquinha<span style={{ color: hasDynamicTheme ? 'var(--md-sys-color-primary)' : '#e6653e' }}>.</span>
           </Link>
+
           <label className="search-box">
-            <Icon name="search" size={19} />
+            <Icon name="search" size={18} />
             <input
               value={query}
               onChange={(event) => {
                 const valor = event.target.value
                 setQuery(valor)
                 if (valor.trim().length === 1) {
-                    document.getElementById('produtos')?.scrollIntoView({ behavior: 'smooth' })
+                  document.getElementById('produtos')?.scrollIntoView({ behavior: 'smooth' })
                 }
-                }}
-              placeholder="Buscar nessa barraquinha"
+              }}
+              placeholder={`Buscar em ${config.nomeMarca}`}
               aria-label="Buscar produtos"
             />
             {query && (
@@ -158,63 +222,85 @@ export function VitrinePage({
           <button
             type="button"
             onClick={onToggleDarkMode}
-            className="shrink-0 rounded-full border border-current/15 px-3.5 py-2 text-xs font-bold transition"
+            className="shrink-0 rounded-full border border-current/15 px-3 py-2 text-xs font-bold transition"
           >
-            {darkMode ? 'Modo claro' : 'Modo escuro'}
+            {darkMode ? 'Claro' : 'Escuro'}
           </button>
 
-          {usuario ? (
+          {ehDonoDaBarraquinha ? (
             <Link
               to="/configuracoes"
-              className="hidden rounded-full px-5 py-3 text-sm font-bold transition md:block"
+              className="shrink-0 rounded-full px-3.5 py-2 text-xs font-bold transition md:px-5 md:py-3 md:text-sm"
               style={{
                 backgroundColor: hasDynamicTheme ? 'var(--md-sys-color-primary)' : '#24382c',
                 color: hasDynamicTheme ? 'var(--md-sys-color-on-primary)' : '#ffffff',
               }}
             >
-              Configurar conta
+              <span className="sm:hidden">Configurar</span>
+              <span className="hidden sm:inline">Configurar conta</span>
             </Link>
-          ) : (
+          ) : !usuarioLogado ? (
             <Link
               to="/cadastro"
-              className="hidden rounded-full px-5 py-3 text-sm font-bold transition md:block"
+              className="shrink-0 rounded-full px-3.5 py-2 text-xs font-bold transition md:px-5 md:py-3 md:text-sm"
               style={{
                 backgroundColor: hasDynamicTheme ? 'var(--md-sys-color-primary)' : '#24382c',
                 color: hasDynamicTheme ? 'var(--md-sys-color-on-primary)' : '#ffffff',
               }}
             >
-              Quero minha barraquinha
+              <span className="sm:hidden">Criar</span>
+              <span className="hidden sm:inline">Quero minha barraquinha</span>
             </Link>
-          )}
+          ) : null}
         </div>
       </header>
 
       <main>
+        <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-10">
+          <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-bold opacity-70 hover:opacity-100">
+            ← Voltar para a feirinha
+          </Link>
+        </div>
+
         <section className="profile-shell">
           <div className="profile-orbit">
             <div className="avatar-frame">
               <div className="avatar-art" aria-label={`Avatar de ${config.nomeMarca}`}>
-                <span>{inicialMarca}</span>
+                {config.avatarUrl ? (
+                  <img src={config.avatarUrl} alt={config.nomeMarca} className="h-full w-full object-cover" />
+                ) : (
+                  <span>{inicialMarca}</span>
+                )}
               </div>
             </div>
             <span className="online-dot" title="Aceitando encomendas" />
           </div>
 
           <div className="profile-copy">
-            <div className="eyebrow">{localidadeTexto}</div>
+            {localidadeTexto && <div className="eyebrow">{localidadeTexto}</div>}
             <h1>{config.nomeMarca}</h1>
             <p className="subtitle">{config.subtitulo}</p>
             <p className="bio">{config.bio}</p>
-            <div className="socials" aria-label="Redes sociais">
-              {(['instagram', 'facebook', 'tiktok', 'whatsapp'] as IconName[]).map((social) => (
-                <a key={social} href="#" aria-label={social} className={social === 'whatsapp' ? 'whatsapp' : ''}>
-                  <Icon name={social} size={19} />
-                </a>
-              ))}
-              <span className="ml-1 hidden text-xs font-bold uppercase tracking-widest opacity-50 sm:inline">
-                vamos conversar
-              </span>
-            </div>
+
+            {linksSociais.length > 0 && (
+              <div className="socials" aria-label="Redes sociais">
+                {linksSociais.map((rede) => (
+                  <a
+                    key={rede.nome}
+                    href={rede.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={rede.nome}
+                    className={rede.nome === 'whatsapp' ? 'whatsapp' : ''}
+                  >
+                    <Icon name={rede.nome} size={19} />
+                  </a>
+                ))}
+                <span className="ml-1 hidden text-xs font-bold uppercase tracking-widest opacity-50 sm:inline">
+                  vamos conversar
+                </span>
+              </div>
+            )}
           </div>
 
           {config.feiraAtiva && (
@@ -251,11 +337,13 @@ export function VitrinePage({
             <div className="flex items-center gap-4">
               <p>{visibleProducts.length} {visibleProducts.length === 1 ? 'peça encontrada' : 'peças disponíveis'}</p>
 
-              {/* Botão exclusivo para o artesão logado adicionar produtos */}
-              {usuario && (
+              {ehDonoDaBarraquinha && (
                 <button
                   type="button"
-                  onClick={() => setFormAberto((prev) => !prev)}
+                  onClick={() => {
+                    setEditandoPeca(null)
+                    setFormAberto((prev) => !prev)
+                  }}
                   className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold transition"
                   style={{
                     backgroundColor: hasDynamicTheme ? 'var(--md-sys-color-primary)' : '#24382c',
@@ -269,13 +357,12 @@ export function VitrinePage({
             </div>
           </div>
 
-          {/* Formulário rápido de adição de produto na tela inicial */}
-          {usuario && formAberto && (
+          {ehDonoDaBarraquinha && formAberto && (
             <form
               onSubmit={handleCadastrarPeca}
               className="mt-6 rounded-3xl border border-current/15 p-6"
               style={{
-                backgroundColor: hasDynamicTheme ? 'var(--md-sys-color-surface-container)' : '#f8f4ec',
+                backgroundColor: hasDynamicTheme ? 'var(--md-sys-color-surface-container)' : 'rgb(128 128 128 / 8%)',
               }}
             >
               <h3 className="font-display text-xl font-bold">Nova peça na vitrine</h3>
@@ -348,6 +435,76 @@ export function VitrinePage({
             </form>
           )}
 
+          {ehDonoDaBarraquinha && editandoPeca && (
+            <form
+              onSubmit={handleSalvarEdicao}
+              className="mt-6 rounded-3xl border border-current/15 p-6"
+              style={{
+                backgroundColor: hasDynamicTheme ? 'var(--md-sys-color-surface-container)' : 'rgb(128 128 128 / 8%)',
+              }}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-xl font-bold">Editando: {editandoPeca.name}</h3>
+                <button type="button" onClick={() => setEditandoPeca(null)} className="text-xs font-bold underline">
+                  Cancelar
+                </button>
+              </div>
+
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="flex flex-col gap-1 text-xs font-bold">
+                  Nome da peça
+                  <input
+                    required
+                    value={editandoPeca.name}
+                    onChange={(e) => setEditandoPeca({ ...editandoPeca, name: e.target.value })}
+                    className="rounded-xl border border-current/15 bg-transparent px-3.5 py-2.5 text-sm font-normal outline-none"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1 text-xs font-bold">
+                  Categoria
+                  <input
+                    value={editandoPeca.category}
+                    onChange={(e) => setEditandoPeca({ ...editandoPeca, category: e.target.value })}
+                    className="rounded-xl border border-current/15 bg-transparent px-3.5 py-2.5 text-sm font-normal outline-none"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1 text-xs font-bold">
+                  Preço
+                  <input
+                    required
+                    value={editandoPeca.price}
+                    onChange={(e) => setEditandoPeca({ ...editandoPeca, price: e.target.value })}
+                    className="rounded-xl border border-current/15 bg-transparent px-3.5 py-2.5 text-sm font-normal outline-none"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1 text-xs font-bold">
+                  Etiqueta
+                  <input
+                    value={editandoPeca.tag}
+                    onChange={(e) => setEditandoPeca({ ...editandoPeca, tag: e.target.value })}
+                    className="rounded-xl border border-current/15 bg-transparent px-3.5 py-2.5 text-sm font-normal outline-none"
+                  />
+                </label>
+              </div>
+
+              <div className="mt-4 flex justify-end">
+                <button
+                  type="submit"
+                  className="rounded-full px-6 py-2.5 text-xs font-bold"
+                  style={{
+                    backgroundColor: hasDynamicTheme ? 'var(--md-sys-color-primary)' : '#24382c',
+                    color: hasDynamicTheme ? 'var(--md-sys-color-on-primary)' : '#ffffff',
+                  }}
+                >
+                  Salvar alterações
+                </button>
+              </div>
+            </form>
+          )}
+
           {products.length > 0 && (
             <div className="filters" role="group" aria-label="Filtrar por categoria">
               {filters.map((item) => (
@@ -362,23 +519,42 @@ export function VitrinePage({
             <div className="product-grid mt-6">
               {visibleProducts.map((product) => {
                 const liked = favorites.includes(product.id)
+                const mensagemZap = encodeURIComponent(
+                  `Olá! Vi a peça "${product.name}" (${product.price}) na barraquinha ${config.nomeMarca} e tenho interesse.`,
+                )
+                const linkZapPeca = whatsappBaseUrl ? `${whatsappBaseUrl}?text=${mensagemZap}` : null
+
                 return (
                   <article className="product-card" key={product.id}>
                     <div className="relative overflow-hidden rounded-[22px]">
                       <ProductImage product={product} />
                       {product.tag && <span className="product-tag">{product.tag}</span>}
 
-                      {/* Se for o artesão logado, mostra botão de remover item; se for visitante, mostra favoritar */}
-                      {usuario ? (
-                        <button
-                          type="button"
-                          className="favorite hover:!text-red-600"
-                          onClick={() => onRemoveProduct(product.id)}
-                          aria-label={`Remover ${product.name}`}
-                          title="Remover peça"
-                        >
-                          <Icon name="trash" size={18} />
-                        </button>
+                      {ehDonoDaBarraquinha ? (
+                        <div className="absolute right-3 top-3 flex gap-1.5">
+                          <button
+                            type="button"
+                            className="favorite !static"
+                            onClick={() => {
+                              setFormAberto(false)
+                              setEditandoPeca(product)
+                            }}
+                            aria-label={`Editar ${product.name}`}
+                            title="Editar peça"
+                          >
+                            <Icon name="edit" size={16} />
+                          </button>
+
+                          <button
+                            type="button"
+                            className="favorite !static hover:!text-red-600"
+                            onClick={() => onRemoveProduct(artesao.id, product.id)}
+                            aria-label={`Remover ${product.name}`}
+                            title="Remover peça"
+                          >
+                            <Icon name="trash" size={16} />
+                          </button>
+                        </div>
                       ) : (
                         <button
                           type="button"
@@ -390,6 +566,7 @@ export function VitrinePage({
                         </button>
                       )}
                     </div>
+
                     <div className="product-info">
                       <div>
                         <p>{product.category}</p>
@@ -397,6 +574,18 @@ export function VitrinePage({
                       </div>
                       <strong>{product.price}</strong>
                     </div>
+
+                    {linkZapPeca && (
+                      <a
+                        href={linkZapPeca}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-current/15 py-2 text-xs font-bold transition hover:border-[#3e9864] hover:bg-[#3e9864] hover:text-white"
+                      >
+                        <Icon name="whatsapp" size={15} />
+                        Tenho interesse
+                      </a>
+                    )}
                   </article>
                 )
               })}
@@ -404,13 +593,15 @@ export function VitrinePage({
           ) : (
             <div className="empty-state mt-6">
               <span><Icon name={products.length === 0 ? 'store' : 'search'} size={26} /></span>
-              <h3>{products.length === 0 ? 'Sua barraquinha ainda não tem peças' : 'Nenhuma peça por aqui'}</h3>
+              <h3>{products.length === 0 ? 'Esta barraquinha ainda não tem peças' : 'Nenhuma peça por aqui'}</h3>
               <p>
                 {products.length === 0
-                  ? 'Adicione sua primeira peça artesanal para começar a encantar seus visitantes.'
+                  ? ehDonoDaBarraquinha
+                    ? 'Adicione sua primeira peça artesanal para começar a mostrar seu trabalho.'
+                    : 'O artesão ainda está preparando as peças desta barraquinha.'
                   : 'Tente buscar outro nome ou explorar todas as categorias.'}
               </p>
-              {products.length === 0 && usuario ? (
+              {products.length === 0 && ehDonoDaBarraquinha ? (
                 <button type="button" onClick={() => setFormAberto(true)}>
                   + Adicionar primeira peça
                 </button>

@@ -4,13 +4,11 @@ import produtosImg from '../assets/produtos-artesanais.png'
 import { CidadeEstadoSelect } from '../components/CidadeEstadoSelect'
 import { Icon } from '../components/Icon'
 import { SideMenu } from '../components/SideMenu'
-import type { ConfigBarraquinha, Produto, UsuarioArtesao } from '../types/barraquinha'
+import type { Artesao, ConfigBarraquinha } from '../types/barraquinha'
 
 interface ConfiguracoesPageProps {
-  config: ConfigBarraquinha
-  onChangeConfig: (novaConfig: ConfigBarraquinha) => void
-  products: Produto[]
-  usuario: UsuarioArtesao | null
+  artesao: Artesao
+  onChangeConfig: (artesaoId: string, novaConfig: ConfigBarraquinha) => void
   onLogout: () => void
   darkMode: boolean
   onToggleDarkMode: () => void
@@ -18,56 +16,78 @@ interface ConfiguracoesPageProps {
 }
 
 export function ConfiguracoesPage({
-  config,
+  artesao,
   onChangeConfig,
-  products,
-  usuario,
   onLogout,
   darkMode,
   onToggleDarkMode,
   hasDynamicTheme,
 }: ConfiguracoesPageProps) {
+  const { config, products } = artesao
   const [menuOpen, setMenuOpen] = useState(false)
+
+  const atualizarConfig = (parcial: Partial<ConfigBarraquinha>) => {
+    onChangeConfig(artesao.id, { ...config, ...parcial })
+  }
+
+  const atualizarRede = (campo: keyof ConfigBarraquinha['redes'], valor: string) => {
+    onChangeConfig(artesao.id, {
+      ...config,
+      redes: { ...config.redes, [campo]: valor },
+    })
+  }
+
+  const handleUploadAvatar = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    atualizarConfig({ avatarUrl: URL.createObjectURL(file) })
+  }
+
+  const cardBgStyle = hasDynamicTheme
+    ? { backgroundColor: 'var(--md-sys-color-surface-container)' }
+    : darkMode
+      ? { backgroundColor: '#1f2622' }
+      : { backgroundColor: '#ffffff' }
 
   return (
     <div className="min-h-screen pb-16">
       <SideMenu
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
-        usuario={usuario}
+        usuario={artesao}
         onLogout={onLogout}
         hasDynamicTheme={hasDynamicTheme}
       />
 
       <header className="sticky top-0 z-30 border-b border-current/10 backdrop-blur-xl">
-        <div className="mx-auto flex h-[76px] max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex h-[76px] max-w-5xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
+          <div className="flex items-center gap-2 sm:gap-3">
             <button className="icon-button shrink-0" onClick={() => setMenuOpen(true)} aria-label="Abrir menu">
               <Icon name="menu" size={23} />
             </button>
-            <Link to="/" className="font-display text-2xl tracking-[-.03em]">
+            <Link to="/" className="font-display text-xl tracking-[-.03em] sm:text-2xl">
               Barraquinha<span style={{ color: hasDynamicTheme ? 'var(--md-sys-color-primary)' : '#e6653e' }}>.</span>
             </Link>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={onToggleDarkMode}
-              className="rounded-full border border-current/15 px-3.5 py-2 text-xs font-bold"
+              className="shrink-0 rounded-full border border-current/15 px-3 py-2 text-xs font-bold"
             >
-              {darkMode ? 'Modo claro' : 'Modo escuro'}
+              {darkMode ? 'Claro' : 'Escuro'}
             </button>
 
             <Link
-              to="/"
-              className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold"
+              to={`/barraquinha/${artesao.id}`}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold sm:px-5 sm:py-2.5 sm:text-sm"
               style={{
                 backgroundColor: hasDynamicTheme ? 'var(--md-sys-color-primary)' : '#24382c',
                 color: hasDynamicTheme ? 'var(--md-sys-color-on-primary)' : '#ffffff',
               }}
             >
-              Ver minha vitrine
+              <span>Ver barraquinha</span>
               <Icon name="arrow" size={16} />
             </Link>
           </div>
@@ -76,27 +96,53 @@ export function ConfiguracoesPage({
 
       <main className="mx-auto max-w-5xl space-y-8 px-4 pt-10 sm:px-6">
         <div>
-          <p className="eyebrow">Painel do ão</p>
+          <p className="eyebrow">Painel do Artesão</p>
           <h1 className="font-display text-4xl font-bold tracking-tight">Configurar minha barraquinha</h1>
           <p className="mt-2 text-sm opacity-75">
-            Edite as informações do seu perfil, sua agenda de feiras e a paleta de cores da página.
+            Edite as informações do seu perfil, suas redes sociais, sua agenda de feiras e a paleta de cores da página.
           </p>
         </div>
 
         {/* 1. Perfil da Barraquinha */}
-        <section
-          className="rounded-3xl border border-current/10 p-6 sm:p-8"
-          style={{
-            backgroundColor: hasDynamicTheme ? 'var(--md-sys-color-surface-container)' : '#ffffff',
-          }}
-        >
+        <section className="rounded-3xl border border-current/10 p-6 sm:p-8" style={cardBgStyle}>
           <h2 className="font-display text-2xl font-bold">Perfil da vitrine</h2>
-          <div className="mt-5 space-y-4">
+
+          <div className="mt-5 flex flex-wrap items-center gap-5">
+            <div
+              className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-current/15 font-display text-2xl font-bold text-white"
+              style={{ backgroundColor: config.corToldo || '#e6653e' }}
+            >
+              {config.avatarUrl ? (
+                <img src={config.avatarUrl} alt={config.nomeMarca} className="h-full w-full object-cover" />
+              ) : (
+                config.nomeMarca.trim().charAt(0).toUpperCase() || 'B'
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="cursor-pointer rounded-full border border-current/20 px-4 py-2 text-xs font-bold">
+                Escolher foto de perfil
+                <input type="file" accept="image/*" onChange={handleUploadAvatar} className="hidden" />
+              </label>
+
+              <label className="flex items-center gap-2 text-xs font-bold">
+                Cor do toldo na feirinha:
+                <input
+                  type="color"
+                  value={config.corToldo || '#e6653e'}
+                  onChange={(e) => atualizarConfig({ corToldo: e.target.value })}
+                  className="h-8 w-10 cursor-pointer rounded border-0 bg-transparent"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="mt-6 space-y-4">
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
-              Nome da marca ou artesão
+              Nome da marca ou barraquinha
               <input
                 value={config.nomeMarca}
-                onChange={(e) => onChangeConfig({ ...config, nomeMarca: e.target.value })}
+                onChange={(e) => atualizarConfig({ nomeMarca: e.target.value })}
                 className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
               />
             </label>
@@ -104,16 +150,14 @@ export function ConfiguracoesPage({
             <CidadeEstadoSelect
               estado={config.estado}
               cidade={config.cidade}
-              onChange={(novoEstado, novaCidade) =>
-                onChangeConfig({ ...config, estado: novoEstado, cidade: novaCidade })
-              }
+              onChange={(novoEstado, novaCidade) => atualizarConfig({ estado: novoEstado, cidade: novaCidade })}
             />
 
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
               Subtítulo
               <input
                 value={config.subtitulo}
-                onChange={(e) => onChangeConfig({ ...config, subtitulo: e.target.value })}
+                onChange={(e) => atualizarConfig({ subtitulo: e.target.value })}
                 className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
               />
             </label>
@@ -123,27 +167,72 @@ export function ConfiguracoesPage({
               <textarea
                 rows={3}
                 value={config.bio}
-                onChange={(e) => onChangeConfig({ ...config, bio: e.target.value })}
+                onChange={(e) => atualizarConfig({ bio: e.target.value })}
                 className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
               />
             </label>
           </div>
         </section>
 
-        {/* 2. Próxima Feira */}
-        <section
-          className="rounded-3xl border border-current/10 p-6 sm:p-8"
-          style={{
-            backgroundColor: hasDynamicTheme ? 'var(--md-sys-color-surface-container)' : '#ffffff',
-          }}
-        >
+        {/* 2. Redes Sociais e Contato */}
+        <section className="rounded-3xl border border-current/10 p-6 sm:p-8" style={cardBgStyle}>
+          <h2 className="font-display text-2xl font-bold">Redes sociais e WhatsApp</h2>
+          <p className="mt-1 text-sm opacity-75">
+            Apenas os campos preenchidos aparecerão na sua vitrine. O WhatsApp também ativa o botão de interesse nas peças.
+          </p>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              WhatsApp (com DDD)
+              <input
+                placeholder="Ex: (41) 99999-9999"
+                value={config.redes.whatsapp}
+                onChange={(e) => atualizarRede('whatsapp', e.target.value)}
+                className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              Instagram (@usuario ou link)
+              <input
+                placeholder="Ex: @marinafaz"
+                value={config.redes.instagram}
+                onChange={(e) => atualizarRede('instagram', e.target.value)}
+                className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              TikTok (@usuario ou link)
+              <input
+                placeholder="Ex: @marinafaz"
+                value={config.redes.tiktok}
+                onChange={(e) => atualizarRede('tiktok', e.target.value)}
+                className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              Facebook (usuário ou link)
+              <input
+                placeholder="Ex: marinafazartesanato"
+                value={config.redes.facebook}
+                onChange={(e) => atualizarRede('facebook', e.target.value)}
+                className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
+              />
+            </label>
+          </div>
+        </section>
+
+        {/* 3. Próxima Feira */}
+        <section className="rounded-3xl border border-current/10 p-6 sm:p-8" style={cardBgStyle}>
           <div className="flex items-center justify-between">
             <h2 className="font-display text-2xl font-bold">Agenda de Feira</h2>
             <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold">
               <input
                 type="checkbox"
                 checked={config.feiraAtiva}
-                onChange={(e) => onChangeConfig({ ...config, feiraAtiva: e.target.checked })}
+                onChange={(e) => atualizarConfig({ feiraAtiva: e.target.checked })}
               />
               Exibir card na vitrine
             </label>
@@ -155,7 +244,7 @@ export function ConfiguracoesPage({
                 Nome do evento / feira
                 <input
                   value={config.feiraNome}
-                  onChange={(e) => onChangeConfig({ ...config, feiraNome: e.target.value })}
+                  onChange={(e) => atualizarConfig({ feiraNome: e.target.value })}
                   className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
                 />
               </label>
@@ -164,7 +253,7 @@ export function ConfiguracoesPage({
                 Dias e data
                 <input
                   value={config.feiraDias}
-                  onChange={(e) => onChangeConfig({ ...config, feiraDias: e.target.value })}
+                  onChange={(e) => atualizarConfig({ feiraDias: e.target.value })}
                   className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
                 />
               </label>
@@ -173,7 +262,7 @@ export function ConfiguracoesPage({
                 Horário
                 <input
                   value={config.feiraHorario}
-                  onChange={(e) => onChangeConfig({ ...config, feiraHorario: e.target.value })}
+                  onChange={(e) => atualizarConfig({ feiraHorario: e.target.value })}
                   className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
                 />
               </label>
@@ -182,7 +271,7 @@ export function ConfiguracoesPage({
                 Local / Box
                 <input
                   value={config.feiraLocal}
-                  onChange={(e) => onChangeConfig({ ...config, feiraLocal: e.target.value })}
+                  onChange={(e) => atualizarConfig({ feiraLocal: e.target.value })}
                   className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
                 />
               </label>
@@ -190,13 +279,8 @@ export function ConfiguracoesPage({
           )}
         </section>
 
-        {/* 3. Paleta de cores baseada nas peças cadastradas */}
-        <section
-          className="rounded-3xl border border-current/10 p-6 sm:p-8"
-          style={{
-            backgroundColor: hasDynamicTheme ? 'var(--md-sys-color-surface-container)' : '#ffffff',
-          }}
-        >
+        {/* 4. Paleta de cores baseada nas peças cadastradas */}
+        <section className="rounded-3xl border border-current/10 p-6 sm:p-8" style={cardBgStyle}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-2xl font-bold">Paleta de cores da vitrine</h2>
@@ -207,7 +291,7 @@ export function ConfiguracoesPage({
             {config.temaProdutoId && (
               <button
                 type="button"
-                onClick={() => onChangeConfig({ ...config, temaProdutoId: null })}
+                onClick={() => atualizarConfig({ temaProdutoId: null })}
                 className="rounded-full border border-current/20 px-4 py-1.5 text-xs font-bold"
               >
                 Usar cores padrão
@@ -223,14 +307,14 @@ export function ConfiguracoesPage({
                   <button
                     key={product.id}
                     type="button"
-                    onClick={() => onChangeConfig({ ...config, temaProdutoId: product.id })}
+                    onClick={() => atualizarConfig({ temaProdutoId: product.id })}
                     className="flex flex-col items-start rounded-2xl border p-3 text-left transition"
                     style={{
                       borderColor: ativo
                         ? hasDynamicTheme
                           ? 'var(--md-sys-color-primary)'
                           : '#e6653e'
-                        : 'rgb(36 56 44 / 15%)',
+                        : 'rgb(128 128 128 / 25%)',
                       backgroundColor:
                         ativo && hasDynamicTheme ? 'var(--md-sys-color-primary-container)' : 'transparent',
                       color:

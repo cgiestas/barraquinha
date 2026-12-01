@@ -3,24 +3,29 @@ import { Link, useNavigate } from 'react-router-dom'
 import { CidadeEstadoSelect } from '../components/CidadeEstadoSelect'
 import { Icon } from '../components/Icon'
 import { SideMenu } from '../components/SideMenu'
-import type { UsuarioArtesao } from '../types/barraquinha'
+import type { Artesao } from '../types/barraquinha'
 
 interface CadastroPageProps {
-  usuario: UsuarioArtesao | null
-  onCadastrar: (dados: { nome: string; email: string; nomeMarca: string; estado: string; cidade: string }) => void
+  usuarioLogado: Artesao | null
+  onCadastrar: (dados: {
+    nome: string
+    email: string
+    senha: string
+    nomeMarca: string
+    estado: string
+    cidade: string
+  }) => Artesao
   onLogout: () => void
   darkMode: boolean
   onToggleDarkMode: () => void
-  hasDynamicTheme: boolean
 }
 
 export function CadastroPage({
-  usuario,
+  usuarioLogado,
   onCadastrar,
   onLogout,
   darkMode,
   onToggleDarkMode,
-  hasDynamicTheme,
 }: CadastroPageProps) {
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -35,15 +40,16 @@ export function CadastroPage({
     e.preventDefault()
     if (!nome.trim() || !email.trim() || !nomeMarca.trim() || !estado || !cidade) return
 
-    onCadastrar({
+    const novoArtesao = onCadastrar({
       nome: nome.trim(),
       email: email.trim(),
+      senha,
       nomeMarca: nomeMarca.trim(),
       estado,
       cidade,
     })
 
-    navigate('/')
+    navigate(`/barraquinha/${novoArtesao.id}`)
   }
 
   return (
@@ -51,9 +57,9 @@ export function CadastroPage({
       <SideMenu
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
-        usuario={usuario}
+        usuario={usuarioLogado}
         onLogout={onLogout}
-        hasDynamicTheme={hasDynamicTheme}
+        hasDynamicTheme={false}
       />
 
       <header className="sticky top-0 z-30 border-b border-current/10 backdrop-blur-xl">
@@ -63,7 +69,7 @@ export function CadastroPage({
               <Icon name="menu" size={23} />
             </button>
             <Link to="/" className="font-display text-2xl tracking-[-.03em]">
-              Barraquinha<span style={{ color: hasDynamicTheme ? 'var(--md-sys-color-primary)' : '#e6653e' }}>.</span>
+              Barraquinha<span className="text-[#e6653e]">.</span>
             </Link>
           </div>
 
@@ -72,24 +78,22 @@ export function CadastroPage({
             onClick={onToggleDarkMode}
             className="rounded-full border border-current/15 px-3.5 py-2 text-xs font-bold"
           >
-            {darkMode ? 'Modo claro' : 'Modo escuro'}
+            {darkMode ? 'Claro' : 'Escuro'}
           </button>
         </div>
       </header>
 
       <main className="mx-auto max-w-xl px-4 pt-12 sm:px-6">
         <div
-          className="rounded-3xl border border-current/10 p-7 sm:p-10"
-          style={{
-            backgroundColor: hasDynamicTheme ? 'var(--md-sys-color-surface-container)' : '#ffffff',
-          }}
+          className="rounded-3xl border border-current/10 p-7 shadow-sm sm:p-10"
+          style={{ backgroundColor: darkMode ? '#1f2622' : '#ffffff' }}
         >
           <p className="eyebrow">Comece agora</p>
           <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
             Crie sua barraquinha
           </h1>
           <p className="mt-2 text-sm opacity-75">
-            Cadastre-se para montar sua vitrine online, adicionar suas peças e divulgar suas próximas feiras.
+            Cadastre-se para montar sua vitrine na feirinha, adicionar suas peças e divulgar suas próximas feiras.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-7 space-y-4">
@@ -152,20 +156,16 @@ export function CadastroPage({
 
             <button
               type="submit"
-              className="mt-2 w-full rounded-full py-3.5 text-sm font-bold transition"
-              style={{
-                backgroundColor: hasDynamicTheme ? 'var(--md-sys-color-primary)' : '#24382c',
-                color: hasDynamicTheme ? 'var(--md-sys-color-on-primary)' : '#ffffff',
-              }}
+              className="mt-2 w-full rounded-full bg-[#24382c] py-3.5 text-sm font-bold text-white transition hover:bg-[#e6653e]"
             >
               Criar minha barraquinha
             </button>
           </form>
 
           <p className="mt-6 text-center text-xs opacity-70">
-            Quer apenas conhecer primeiro?{' '}
-            <Link to="/" className="font-bold underline">
-              Voltar para a vitrine
+            Já tem cadastro?{' '}
+            <Link to="/login" className="font-bold text-[#e6653e] underline">
+              Entrar
             </Link>
           </p>
         </div>

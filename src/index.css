@@ -45,11 +45,11 @@
   font-family: 'Fraunces', serif;
 }
 
-/* --- Reatividade do Material You quando .theme-dynamic está ativo --- */
+/* --- Reatividade da paleta dinâmica (.theme-dynamic) --- */
 .theme-dynamic {
   background-color: var(--md-sys-color-surface);
   color: var(--md-sys-color-on-surface);
-  transition: background-color 0.45s ease, color 0.45s ease;
+  transition: background-color 0.4s ease, color 0.4s ease;
 }
 
 .theme-dynamic .eyebrow,
@@ -136,6 +136,67 @@
   color: var(--md-sys-color-on-primary-container);
 }
 
+/* --- Modo escuro para o tema padrão (sem paleta de peça ativa) --- */
+.dark-mode:not(.theme-dynamic) {
+  background-color: #161b18;
+  color: #f3efe6;
+  transition: background-color 0.35s ease, color 0.35s ease;
+}
+
+.dark-mode:not(.theme-dynamic) .products-section,
+.dark-mode:not(.theme-dynamic) .fair-card,
+.dark-mode:not(.theme-dynamic) .side-menu {
+  background-color: #1f2622;
+  color: #f3efe6;
+  border-color: rgb(243 239 230 / 12%);
+}
+
+.dark-mode:not(.theme-dynamic) .menu-link {
+  color: rgb(243 239 230 / 75%);
+}
+
+.dark-mode:not(.theme-dynamic) .menu-link:hover,
+.dark-mode:not(.theme-dynamic) .menu-link.active {
+  background-color: #29322d;
+  color: #f3efe6;
+}
+
+.dark-mode:not(.theme-dynamic) .fair-row strong {
+  color: #f3efe6;
+}
+
+.dark-mode:not(.theme-dynamic) .fair-row span,
+.dark-mode:not(.theme-dynamic) .bio,
+.dark-mode:not(.theme-dynamic) .subtitle,
+.dark-mode:not(.theme-dynamic) .section-heading > p,
+.dark-mode:not(.theme-dynamic) .empty-state p {
+  color: rgb(243 239 230 / 70%);
+}
+
+.dark-mode:not(.theme-dynamic) .empty-state {
+  background-color: #181e1b;
+  border-color: rgb(243 239 230 / 18%);
+}
+
+.dark-mode:not(.theme-dynamic) .filters button {
+  color: rgb(243 239 230 / 75%);
+  border-color: rgb(243 239 230 / 20%);
+}
+
+.dark-mode:not(.theme-dynamic) .filters button:hover,
+.dark-mode:not(.theme-dynamic) .filters button.active {
+  background-color: #e6653e;
+  border-color: #e6653e;
+  color: #ffffff;
+}
+
+.dark-mode:not(.theme-dynamic) .icon-button,
+.dark-mode:not(.theme-dynamic) .socials a:not(.whatsapp) {
+  background-color: #242c27;
+  color: #f3efe6;
+  border-color: rgb(243 239 230 / 16%);
+}
+
 /* --- Estilos originais --- */
 .icon-button {
   display: grid;
@@ -156,11 +217,13 @@
 .search-box {
   display: flex;
   align-items: center;
-  gap: 10px;
-  width: min(100%, 470px);
-  height: 46px;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  max-width: 470px;
+  height: 44px;
   margin-left: auto;
-  padding: 0 16px;
+  padding: 0 14px;
   color: rgb(36 56 44 / 52%);
   background: #fff;
   border: 1px solid rgb(36 56 44 / 12%);
@@ -242,7 +305,7 @@
   align-items: center;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 76px 40px 80px;
+  padding: 56px 40px 80px;
 }
 
 .profile-shell::before {
@@ -349,7 +412,15 @@
 .subtitle {
   margin-top: 13px;
   color: #5b5b45;
-  font: 600
+  font: 600 19px 'Fraunces', serif;
+}
+
+.bio {
+  max-width: 550px;
+  margin-top: 22px;
+  color: rgb(36 56 44 / 70%);
+  font-size: 15px;
+  line-height: 1.75;
 }
 
 .socials {
@@ -367,6 +438,7 @@
   border: 1px solid rgb(36 56 44 / 18%);
   border-radius: 50%;
   background: #fff;
+  color: #24382c;
   transition: .2s;
 }
 

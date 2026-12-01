@@ -1,11 +1,11 @@
 import { Link, useLocation } from 'react-router-dom'
-import type { UsuarioArtesao } from '../types/barraquinha'
+import type { Artesao } from '../types/barraquinha'
 import { Icon } from './Icon'
 
 interface SideMenuProps {
   open: boolean
   onClose: () => void
-  usuario: UsuarioArtesao | null
+  usuario: Artesao | null
   onLogout: () => void
   hasDynamicTheme: boolean
 }
@@ -31,6 +31,7 @@ export function SideMenu({ open, onClose, usuario, onLogout, hasDynamicTheme }: 
           <div className="mt-5 rounded-2xl border border-current/10 px-4 py-3 text-xs">
             <p className="opacity-65">Conectado como</p>
             <p className="mt-0.5 text-sm font-bold">{usuario.nome}</p>
+            <p className="mt-0.5 opacity-70">{usuario.config.nomeMarca}</p>
           </div>
         )}
 
@@ -38,30 +39,25 @@ export function SideMenu({ open, onClose, usuario, onLogout, hasDynamicTheme }: 
           <Link
             to="/"
             onClick={onClose}
-            className={`menu-link ${location.pathname === '/' ? 'active' : ''}`}
-          >
-            <Icon name="store" />
-            Vitrine
-          </Link>
-
-          {usuario ? (
-            <Link
-              to="/configuracoes"
-              onClick={onClose}
-              className={`menu-link ${location.pathname === '/configuracoes' ? 'active' : ''}`}
-            >
-              <Icon name="settings" />
-              Configurar conta
-            </Link>
+            className={`menu-link ${location.pathname === '/' ? 'active' : ''}`} > <Icon name="store" /> Feirinha (todas as barracas) </Link>  {usuario ? ( <> <Link to={`/barraquinha/${usuario.id}`}
+                onClick={onClose}
+                className={`menu-link ${location.pathname === `/barraquinha/${usuario.id}` ? 'active' : ''}`} > <Icon name="user" /> Minha barraquinha </Link>  <Link to="/configuracoes" onClick={onClose} className={`menu-link ${location.pathname === '/configuracoes' ? 'active' : ''}`}
+              >
+                <Icon name="settings" />
+                Configurar conta
+              </Link>
+            </>
           ) : (
-            <Link
-              to="/cadastro"
-              onClick={onClose}
-              className={`menu-link ${location.pathname === '/cadastro' ? 'active' : ''}`}
-            >
-              <Icon name="store" />
-              Quero minha barraquinha
-            </Link>
+            <>
+              <Link
+                to="/login"
+                onClick={onClose}
+                className={`menu-link ${location.pathname === '/login' ? 'active' : ''}`} > <Icon name="user" /> Entrar </Link>  <Link to="/cadastro" onClick={onClose} className={`menu-link ${location.pathname === '/cadastro' ? 'active' : ''}`}
+              >
+                <Icon name="store" />
+                Quero minha barraquinha
+              </Link>
+            </>
           )}
         </nav>
 
