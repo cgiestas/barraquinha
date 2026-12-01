@@ -6,84 +6,22 @@ import { ConfiguracoesPage } from './pages/ConfiguracoesPage'
 import { FeirinhaHomePage } from './pages/FeirinhaHomePage'
 import { LoginPage } from './pages/LoginPage'
 import { VitrinePage } from './pages/VitrinePage'
+import { api } from './services/api'
 import type { Artesao, ConfigBarraquinha, Produto } from './types/barraquinha'
 import { aplicarTema, limparTemaMaterialYou } from './utils/materialTheme'
 
-const STORAGE_ARTESAOS = 'barraquinha_artesaos_v1'
+const STORAGE_TOKEN = 'barraquinha_token_v1'
 const STORAGE_LOGADO_ID = 'barraquinha_logado_id_v1'
 const STORAGE_DARK_MODE = 'barraquinha_dark_mode_v1'
 
-const ARTESAOS_INICIAIS: Artesao[] = [
-  {
-    id: 'marina-faz',
-    nome: 'Marina Silva',
-    email: 'marina@barraquinha.local',
-    senha: '123',
-    config: {
-      nomeMarca: 'Marina Faz',
-      subtitulo: 'Cerâmica, fibras & coisas feitas devagar.',
-      bio: 'Transformo barro, linha e afeto em objetos para acompanhar os pequenos rituais da sua casa. Cada peça é única e leva um pouquinho da natureza comigo.',
-      estado: 'PR',
-      cidade: 'Curitiba',
-      corToldo: '#e6653e',
-      redes: {
-        instagram: 'marinafaz',
-        facebook: 'marinafaz',
-        tiktok: 'marinafaz',
-        whatsapp: '41999999999',
-      },
-      feiraAtiva: true,
-      feiraNome: 'Feira do Largo',
-      feiraDias: 'Sábado e domingo · 18 e 19 de maio',
-      feiraHorario: '9h às 17h',
-      feiraLocal: 'Largo da Ordem · Box 42',
-      temaProdutoId: 'caneca-areia',
-    },
-    products: [
-      { id: 'caneca-areia', name: 'Caneca Areia', category: 'Cerâmica', price: 'R$ 68', position: '0% 0%', col: 0, row: 0, tag: 'Mais amado' },
-      { id: 'painel-aurora', name: 'Painel Aurora', category: 'Macramê', price: 'R$ 145', position: '100% 0%', col: 1, row: 0, tag: 'Peça única' },
-      { id: 'vaso-jardim', name: 'Vaso Jardim', category: 'Cerâmica', price: 'R$ 120', position: '0% 100%', col: 0, row: 1, tag: 'Novo' },
-      { id: 'cesto-colheita', name: 'Cesto Colheita', category: 'Fibras', price: 'R$ 98', position: '100% 100%', col: 1, row: 1, tag: '' },
-    ],
-  },
-  {
-    id: 'atelie-do-vale',
-    nome: 'Rafael Costa',
-    email: 'rafael@barraquinha.local',
-    senha: '123',
-    config: {
-      nomeMarca: 'Ateliê do Vale',
-      subtitulo: 'Talhas em madeira de demolição e aromas botânicos.',
-      bio: 'Resgato madeiras reaproveitadas e preparo peças de cozinha e jardim com acabamento natural de cera de abelha.',
-      estado: 'MG',
-      cidade: 'Nova Era',
-      corToldo: '#3e9864',
-      redes: {
-        instagram: 'ateliedovale',
-        facebook: '',
-        tiktok: '',
-        whatsapp: '31988888888',
-      },
-      feiraAtiva: true,
-      feiraNome: 'Feira da Praça Central',
-      feiraDias: 'Sábado · 9h às 14h',
-      feiraHorario: '9h às 14h',
-      feiraLocal: 'Praça da Matriz · Barraca 11',
-      temaProdutoId: null,
-    },
-    products: [
-      { id: 'tabua-ipe', name: 'Tábua Ipê Rústica', category: 'Madeira', price: 'R$ 110', position: '0% 0%', col: 0, row: 0, tag: 'Peça única' },
-    ],
-  },
-]
-
 interface VitrineRouteWrapperProps {
   artesaos: Artesao[]
+  carregando: boolean
   usuarioLogado: Artesao | null
   onLogout: () => void
-  onAddProduct: (artesaoId: string, novo: Produto) => void
-  onEditProduct: (artesaoId: string, produtoAtualizado: Produto) => void
-  onRemoveProduct: (artesaoId: string, produtoId: string) => void
+  onAddProduct: (artesaoId: string, novo: Omit<Produto, 'id'>) => Promise<void>
+  onEditProduct: (artesaoId: string, produtoAtualizado: Produto) => Promise<void>
+  onRemoveProduct: (artesaoId: string, produtoId: string) => Promise<void>
   favorites: string[]
   onToggleFavorite: (id: string) => void
   darkMode: boolean
@@ -92,6 +30,7 @@ interface VitrineRouteWrapperProps {
 
 function VitrineRouteWrapper({
   artesaos,
+  carregando,
   usuarioLogado,
   onLogout,
   onAddProduct,
@@ -125,6 +64,7 @@ function VitrineRouteWrapper({
     const aplicar = async () => {
       if (chosen.imageUrl) {
         const img = new Image()
+        img.crossOrigin = 'anonymous'
         img.src = chosen.imageUrl
         await img.decode()
         if (cancelled) return
@@ -160,6 +100,14 @@ function VitrineRouteWrapper({
     }
   }, [artesao, darkMode])
 
+  if (carregando && !artesao) {
+    return (
+      <div className={`grid min-h-screen place-items-center ${darkMode ? 'dark-mode' : ''}`}>
+        <p className="font-display text-xl">Carregando barraquinha...</p>
+      </div>
+    )
+  }
+
   if (!artesao) {
     return <Navigate to="/" replace />
   }
@@ -184,18 +132,8 @@ function VitrineRouteWrapper({
 }
 
 export default function App() {
-  const [artesaos, setArtesaos] = useState<Artesao[]>(() => {
-    try {
-      const salvo = localStorage.getItem(STORAGE_ARTESAOS)
-      if (salvo) {
-        const parsed = JSON.parse(salvo) as Artesao[]
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed
-      }
-    } catch {
-      // ignora erro de leitura
-    }
-    return ARTESAOS_INICIAIS
-  })
+  const [artesaos, setArtesaos] = useState<Artesao[]>([])
+  const [carregando, setCarregando] = useState(true)
 
   const [usuarioLogadoId, setUsuarioLogadoId] = useState<string | null>(() => {
     return localStorage.getItem(STORAGE_LOGADO_ID)
@@ -208,18 +146,19 @@ export default function App() {
   const [favorites, setFavorites] = useState<string[]>([])
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_ARTESAOS, JSON.stringify(artesaos))
-    } catch {
-      // ignora erro de armazenamento
-    }
-  }, [artesaos])
+    api
+      .listarArtesaos()
+      .then((lista) => setArtesaos(lista))
+      .catch((err) => console.error('Erro ao buscar artesãos:', err))
+      .finally(() => setCarregando(false))
+  }, [])
 
   useEffect(() => {
     if (usuarioLogadoId) {
       localStorage.setItem(STORAGE_LOGADO_ID, usuarioLogadoId)
     } else {
       localStorage.removeItem(STORAGE_LOGADO_ID)
+      localStorage.removeItem(STORAGE_TOKEN)
     }
   }, [usuarioLogadoId])
 
@@ -229,84 +168,71 @@ export default function App() {
 
   const usuarioLogado = artesaos.find((a) => a.id === usuarioLogadoId) ?? null
 
-  const handleCadastrar = (dados: {
+  const handleCadastrar = async (dados: {
     nome: string
     email: string
     senha: string
     nomeMarca: string
     estado: string
     cidade: string
-  }): Artesao => {
-    const novoArtesao: Artesao = {
-      id: `barraquinha-${Date.now()}`,
-      nome: dados.nome,
-      email: dados.email,
-      senha: dados.senha,
-      config: {
-        nomeMarca: dados.nomeMarca,
-        subtitulo: 'Feito à mão com carinho e dedicação.',
-        bio: `Olá! Eu sou ${dados.nome}. Bem-vindo(a) à ${dados.nomeMarca}, um espaço dedicado ao artesanato autoral.`,
-        estado: dados.estado,
-        cidade: dados.cidade,
-        corToldo: '#e6653e',
-        redes: {
-          instagram: '',
-          facebook: '',
-          tiktok: '',
-          whatsapp: '',
-        },
-        feiraAtiva: false,
-        feiraNome: '',
-        feiraDias: '',
-        feiraHorario: '',
-        feiraLocal: '',
-        temaProdutoId: null,
-      },
-      products: [],
-    }
-
-    setArtesaos((prev) => [...prev, novoArtesao])
-    setUsuarioLogadoId(novoArtesao.id)
-    return novoArtesao
+  }): Promise<Artesao> => {
+    const { token, artesao } = await api.cadastrar(dados)
+    localStorage.setItem(STORAGE_TOKEN, token)
+    setArtesaos((prev) => [...prev, artesao])
+    setUsuarioLogadoId(artesao.id)
+    return artesao
   }
 
-  const handleLogin = (email: string, senha: string): Artesao | null => {
-    const encontrado = artesaos.find(
-      (a) => a.email.toLocaleLowerCase() === email.toLocaleLowerCase() && a.senha === senha,
+  const handleLogin = async (email: string, senha: string): Promise<Artesao> => {
+    const { token, artesao } = await api.login(email, senha)
+    localStorage.setItem(STORAGE_TOKEN, token)
+    setArtesaos((prev) =>
+      prev.some((a) => a.id === artesao.id)
+        ? prev.map((a) => (a.id === artesao.id ? artesao : a))
+        : [...prev, artesao],
     )
-    if (!encontrado) return null
-    setUsuarioLogadoId(encontrado.id)
-    return encontrado
+    setUsuarioLogadoId(artesao.id)
+    return artesao
   }
 
   const handleLogout = () => {
     setUsuarioLogadoId(null)
   }
 
-  const handleChangeConfig = (artesaoId: string, novaConfig: ConfigBarraquinha) => {
+  const handleChangeConfig = async (artesaoId: string, novaConfig: ConfigBarraquinha) => {
+    // Atualiza otimisticamente na tela e persiste no backend
     setArtesaos((prev) => prev.map((a) => (a.id === artesaoId ? { ...a, config: novaConfig } : a)))
+    try {
+      const atualizado = await api.atualizarConfig(artesaoId, novaConfig)
+      setArtesaos((prev) => prev.map((a) => (a.id === artesaoId ? atualizado : a)))
+    } catch (err) {
+      console.error('Erro ao salvar configurações:', err)
+    }
   }
 
-  const handleAddProduct = (artesaoId: string, novo: Produto) => {
+  const handleAddProduct = async (artesaoId: string, novo: Omit<Produto, 'id'>) => {
+    const criado = await api.adicionarProduto(novo)
     setArtesaos((prev) =>
-      prev.map((a) => (a.id === artesaoId ? { ...a, products: [...a.products, novo] } : a)),
+      prev.map((a) => (a.id === artesaoId ? { ...a, products: [...a.products, criado] } : a)),
     )
   }
 
-  const handleEditProduct = (artesaoId: string, produtoAtualizado: Produto) => {
+  const handleEditProduct = async (artesaoId: string, produtoAtualizado: Produto) => {
+    const salvo = await api.editarProduto(produtoAtualizado)
     setArtesaos((prev) =>
       prev.map((a) =>
         a.id === artesaoId
           ? {
               ...a,
-              products: a.products.map((p) => (p.id === produtoAtualizado.id ? produtoAtualizado : p)),
+              products: a.products.map((p) => (p.id === salvo.id ? salvo : p)),
             }
           : a,
       ),
     )
   }
 
-  const handleRemoveProduct = (artesaoId: string, produtoId: string) => {
+  const handleRemoveProduct = async (artesaoId: string, produtoId: string) => {
+    await api.removerProduto(produtoId)
     setArtesaos((prev) =>
       prev.map((a) => {
         if (a.id !== artesaoId) return a
@@ -346,6 +272,7 @@ export default function App() {
           element={
             <VitrineRouteWrapper
               artesaos={artesaos}
+              carregando={carregando}
               usuarioLogado={usuarioLogado}
               onLogout={handleLogout}
               onAddProduct={handleAddProduct}

@@ -3,15 +3,16 @@ import { Link } from 'react-router-dom'
 import produtosImg from '../assets/produtos-artesanais.png'
 import { Icon } from '../components/Icon'
 import { SideMenu } from '../components/SideMenu'
+import { api } from '../services/api'
 import type { Artesao, IconName, Produto } from '../types/barraquinha'
 
 interface VitrinePageProps {
   artesao: Artesao
   usuarioLogado: Artesao | null
   onLogout: () => void
-  onAddProduct: (artesaoId: string, novo: Produto) => void
-  onEditProduct: (artesaoId: string, produtoAtualizado: Produto) => void
-  onRemoveProduct: (artesaoId: string, produtoId: string) => void
+  onAddProduct: (artesaoId: string, novo: Omit<Produto, 'id'>) => Promise<void>
+  onEditProduct: (artesaoId: string, produtoAtualizado: Produto) => Promise<void>
+  onRemoveProduct: (artesaoId: string, produtoId: string) => Promise<void>
   favorites: string[]
   onToggleFavorite: (id: string) => void
   darkMode: boolean
@@ -88,7 +89,8 @@ export function VitrinePage({
   const [categoriaPeca, setCategoriaPeca] = useState('Cerâmica')
   const [precoPeca, setPrecoPeca] = useState('')
   const [tagPeca, setTagPeca] = useState('Novo')
-  const [fotoPecaUrl, setFotoPecaUrl] = useState('')
+  const [arquivoFoto, setArquivoFoto] = useState<File | null>(null)
+  const [salvandoPeca, setSalvandoPeca] = useState(false)
 
   const [editandoPeca, setEditandoPeca] = useState<Produto | null>(null)
 
@@ -112,39 +114,39 @@ export function VitrinePage({
     })
   }, [filter, products, query])
 
-  const handleUploadFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    setFotoPecaUrl(URL.createObjectURL(file))
-  }
-
-  const handleCadastrarPeca = (e: React.FormEvent) => {
+  const handleCadastrarPeca = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!nomePeca.trim() || !precoPeca.trim()) return
 
-    onAddProduct(artesao.id, {
-      id: `peca-${Date.now()}`,
-      name: nomePeca.trim(),
-      category: categoriaPeca.trim() || 'Artesanato',
-      price: precoPeca.startsWith('R$') ? precoPeca.trim() : `R$ ${precoPeca.trim()}`,
-      tag: tagPeca.trim(),
-      imageUrl: fotoPecaUrl || undefined,
-      position: '0% 0%',
-      col: 0,
-      row: 0,
-    })
+    setSalvandoPeca(true)
+    try {
+      let imageUrl: string | undefined
+      if (arquivoFoto) {
+        imageUrl = await api.uploadImagem(arquivoFoto)
+      }
 
-    setNomePeca('')
-    setPrecoPeca('')
-    setFotoPecaUrl('')
-    setFormAberto(false)
+      await onAddProduct(artesao.id, {
+        name: nomePeca.trim(),
+        category: categoriaPeca.trim() || 'Artesanato',
+        price: precoPeca.startsWith('R$') ? precoPeca.trim() : `R$ ${precoPeca.trim()}`,
+        tag: tagPeca.trim(),
+        imageUrl,
+      })
+
+      setNomePeca('')
+      setPrecoPeca('')
+      setArquivoFoto(null)
+      setFormAberto(false)
+    } finally {
+      setSalvandoPeca(false)
+    }
   }
 
-  const handleSalvarEdicao = (e: React.FormEvent) => {
+  const handleSalvarEdicao = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!editandoPeca || !editandoPeca.name.trim() || !editandoPeca.price.trim()) return
 
-    onEditProduct(artesao.id, {
+    await onEditProduct(artesao.id, {
       ...editandoPeca,
       name: editandoPeca.name.trim(),
       category: editandoPeca.category.trim() || 'Artesanato',
@@ -414,7 +416,7 @@ export function VitrinePage({
                   <input
                     type="file"
                     accept="image/*"
-                    onChange={handleUploadFoto}
+                    onChange={(e) => setArquivoFoto(e.target.files?.[0] || null)}
                     className="rounded-xl border border-dashed border-current/25 p-2.5 text-xs font-normal"
                   />
                 </label>
@@ -423,13 +425,14 @@ export function VitrinePage({
               <div className="mt-4 flex justify-end">
                 <button
                   type="submit"
-                  className="rounded-full px-6 py-2.5 text-xs font-bold"
+                  disabled={salvandoPeca}
+                  className="rounded-full px-6 py-2.5 text-xs font-bold disabled:opacity-50"
                   style={{
                     backgroundColor: hasDynamicTheme ? 'var(--md-sys-color-primary)' : '#24382c',
                     color: hasDynamicTheme ? 'var(--md-sys-color-on-primary)' : '#ffffff',
                   }}
                 >
-                  Publicar peça
+                  {salvandoPeca ? 'Salvando...' : 'Publicar peça'}
                 </button>
               </div>
             </form>

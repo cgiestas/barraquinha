@@ -4,11 +4,12 @@ import produtosImg from '../assets/produtos-artesanais.png'
 import { CidadeEstadoSelect } from '../components/CidadeEstadoSelect'
 import { Icon } from '../components/Icon'
 import { SideMenu } from '../components/SideMenu'
+import { api } from '../services/api'
 import type { Artesao, ConfigBarraquinha } from '../types/barraquinha'
 
 interface ConfiguracoesPageProps {
   artesao: Artesao
-  onChangeConfig: (artesaoId: string, novaConfig: ConfigBarraquinha) => void
+  onChangeConfig: (artesaoId: string, novaConfig: ConfigBarraquinha) => Promise<void>
   onLogout: () => void
   darkMode: boolean
   onToggleDarkMode: () => void
@@ -25,22 +26,30 @@ export function ConfiguracoesPage({
 }: ConfiguracoesPageProps) {
   const { config, products } = artesao
   const [menuOpen, setMenuOpen] = useState(false)
+  const [enviandoFoto, setEnviandoFoto] = useState(false)
 
   const atualizarConfig = (parcial: Partial<ConfigBarraquinha>) => {
-    onChangeConfig(artesao.id, { ...config, ...parcial })
+    void onChangeConfig(artesao.id, { ...config, ...parcial })
   }
 
   const atualizarRede = (campo: keyof ConfigBarraquinha['redes'], valor: string) => {
-    onChangeConfig(artesao.id, {
+    void onChangeConfig(artesao.id, {
       ...config,
       redes: { ...config.redes, [campo]: valor },
     })
   }
 
-  const handleUploadAvatar = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUploadAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    atualizarConfig({ avatarUrl: URL.createObjectURL(file) })
+
+    setEnviandoFoto(true)
+    try {
+      const url = await api.uploadImagem(file)
+      await onChangeConfig(artesao.id, { ...config, avatarUrl: url })
+    } finally {
+      setEnviandoFoto(false)
+    }
   }
 
   const cardBgStyle = hasDynamicTheme
@@ -103,7 +112,6 @@ export function ConfiguracoesPage({
           </p>
         </div>
 
-        {/* 1. Perfil da Barraquinha */}
         <section className="rounded-3xl border border-current/10 p-6 sm:p-8" style={cardBgStyle}>
           <h2 className="font-display text-2xl font-bold">Perfil da vitrine</h2>
 
@@ -121,7 +129,7 @@ export function ConfiguracoesPage({
 
             <div className="flex flex-wrap items-center gap-4">
               <label className="cursor-pointer rounded-full border border-current/20 px-4 py-2 text-xs font-bold">
-                Escolher foto de perfil
+                {enviandoFoto ? 'Enviando foto...' : 'Escolher foto de perfil'}
                 <input type="file" accept="image/*" onChange={handleUploadAvatar} className="hidden" />
               </label>
 
@@ -174,7 +182,6 @@ export function ConfiguracoesPage({
           </div>
         </section>
 
-        {/* 2. Redes Sociais e Contato */}
         <section className="rounded-3xl border border-current/10 p-6 sm:p-8" style={cardBgStyle}>
           <h2 className="font-display text-2xl font-bold">Redes sociais e WhatsApp</h2>
           <p className="mt-1 text-sm opacity-75">
@@ -224,7 +231,6 @@ export function ConfiguracoesPage({
           </div>
         </section>
 
-        {/* 3. Próxima Feira */}
         <section className="rounded-3xl border border-current/10 p-6 sm:p-8" style={cardBgStyle}>
           <div className="flex items-center justify-between">
             <h2 className="font-display text-2xl font-bold">Agenda de Feira</h2>
@@ -279,7 +285,6 @@ export function ConfiguracoesPage({
           )}
         </section>
 
-        {/* 4. Paleta de cores baseada nas peças cadastradas */}
         <section className="rounded-3xl border border-current/10 p-6 sm:p-8" style={cardBgStyle}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>

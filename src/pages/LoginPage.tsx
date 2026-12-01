@@ -6,7 +6,7 @@ import type { Artesao } from '../types/barraquinha'
 
 interface LoginPageProps {
   usuarioLogado: Artesao | null
-  onLogin: (email: string, senha: string) => Artesao | null
+  onLogin: (email: string, senha: string) => Promise<Artesao>
   onLogout: () => void
   darkMode: boolean
   onToggleDarkMode: () => void
@@ -24,15 +24,21 @@ export function LoginPage({
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState('')
+  const [entrando, setEntrando] = useState(false)
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const encontrado = onLogin(email.trim(), senha)
-    if (!encontrado) {
-      setErro('E-mail ou senha incorretos.')
-      return
+    setErro('')
+    setEntrando(true)
+
+    try {
+      const encontrado = await onLogin(email.trim(), senha)
+      navigate(`/barraquinha/${encontrado.id}`)
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : 'E-mail ou senha incorretos.')
+    } finally {
+      setEntrando(false)
     }
-    navigate(`/barraquinha/${encontrado.id}`)
   }
 
   return (
@@ -109,9 +115,10 @@ export function LoginPage({
 
             <button
               type="submit"
-              className="w-full rounded-full bg-[#24382c] py-3.5 text-sm font-bold text-white transition hover:bg-[#e6653e]"
+              disabled={entrando}
+              className="w-full rounded-full bg-[#24382c] py-3.5 text-sm font-bold text-white transition hover:bg-[#e6653e] disabled:opacity-50"
             >
-              Entrar
+              {entrando ? 'Entrando...' : 'Entrar'}
             </button>
           </form>
 

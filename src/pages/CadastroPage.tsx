@@ -14,7 +14,7 @@ interface CadastroPageProps {
     nomeMarca: string
     estado: string
     cidade: string
-  }) => Artesao
+  }) => Promise<Artesao>
   onLogout: () => void
   darkMode: boolean
   onToggleDarkMode: () => void
@@ -35,21 +35,31 @@ export function CadastroPage({
   const [nomeMarca, setNomeMarca] = useState('')
   const [estado, setEstado] = useState('')
   const [cidade, setCidade] = useState('')
+  const [erro, setErro] = useState('')
+  const [enviando, setEnviando] = useState(false)
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!nome.trim() || !email.trim() || !nomeMarca.trim() || !estado || !cidade) return
 
-    const novoArtesao = onCadastrar({
-      nome: nome.trim(),
-      email: email.trim(),
-      senha,
-      nomeMarca: nomeMarca.trim(),
-      estado,
-      cidade,
-    })
+    setErro('')
+    setEnviando(true)
+    try {
+      const novoArtesao = await onCadastrar({
+        nome: nome.trim(),
+        email: email.trim(),
+        senha,
+        nomeMarca: nomeMarca.trim(),
+        estado,
+        cidade,
+      })
 
-    navigate(`/barraquinha/${novoArtesao.id}`)
+      navigate(`/barraquinha/${novoArtesao.id}`)
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : 'Erro ao criar barraquinha.')
+    } finally {
+      setEnviando(false)
+    }
   }
 
   return (
@@ -154,11 +164,14 @@ export function CadastroPage({
               />
             </label>
 
+            {erro && <p className="text-xs font-bold text-red-500">{erro}</p>}
+
             <button
               type="submit"
-              className="mt-2 w-full rounded-full bg-[#24382c] py-3.5 text-sm font-bold text-white transition hover:bg-[#e6653e]"
+              disabled={enviando}
+              className="mt-2 w-full rounded-full bg-[#24382c] py-3.5 text-sm font-bold text-white transition hover:bg-[#e6653e] disabled:opacity-50"
             >
-              Criar minha barraquinha
+              {enviando ? 'Criando barraquinha...' : 'Criar minha barraquinha'}
             </button>
           </form>
 
