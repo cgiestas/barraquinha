@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon'
 import { SideMenu } from '../components/SideMenu'
 import { api } from '../services/api'
 import type { Artesao, ConfigBarraquinha } from '../types/barraquinha'
+import { LocalFeiraAutocomplete } from '../components/LocalFeiraAutocomplete'
 
 interface ConfiguracoesPageProps {
   artesao: Artesao
@@ -14,6 +15,190 @@ interface ConfiguracoesPageProps {
   darkMode: boolean
   onToggleDarkMode: () => void
   hasDynamicTheme: boolean
+}
+
+function formatarDataPtBr(isoDate: string): string {
+  if (!isoDate) return ''
+  const [ano, mes, dia] = isoDate.split('-').map(Number)
+  if (!ano || !mes || !dia) return isoDate
+  const data = new Date(ano, mes - 1, dia)
+  const diaSemana = data
+    .toLocaleDateString('pt-BR', { weekday: 'short' })
+    .replace('.', '')
+  const capitalizado = diaSemana.charAt(0).toUpperCase() + diaSemana.slice(1)
+  return `${capitalizado}, ${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${ano}`
+}
+
+function formatarHorarioIntervalo(inicio: string, fim: string): string {
+  const fmt = (h: string) => {
+    if (!h) return ''
+    const [hh, mm] = h.split(':')
+    return mm && mm !== '00' ? `${hh}h${mm}` : `${hh}h`
+  }
+  const hIni = fmt(inicio)
+  const hFim = fmt(fim)
+  if (hIni && hFim) return `${hIni} às ${hFim}`
+  return hIni || hFim || ''
+}
+
+function AgendaFeiraCampos({
+  config,
+  onAtualizar,
+}: {
+  config: ConfigBarraquinha
+  onAtualizar: (parcial: Partial<ConfigBarraquinha>) => void
+}) {
+  const [apenasUmDia, setApenasUmDia] = useState(true)
+  const [dataInicio, setDataInicio] = useState('')
+  const [dataFim, setDataFim] = useState('')
+  const [horaInicio, setHoraInicio] = useState('09:00')
+  const [horaFim, setHoraFim] = useState('17:00')
+
+  const sincronizarDatas = (umDia: boolean, dIni: string, dFim: string) => {
+    if (!dIni) return
+    const inicioFmt = formatarDataPtBr(dIni)
+    if (umDia || !dFim) {
+      onAtualizar({ feiraDias: inicioFmt })
+      return
+    }
+    const fimFmt = formatarDataPtBr(dFim)
+    onAtualizar({ feiraDias: `${inicioFmt} até ${fimFmt}` })
+  }
+
+  const sincronizarHorarios = (hIni: string, hFim: string) => {
+    const texto = formatarHorarioIntervalo(hIni, hFim)
+    if (texto) onAtualizar({ feiraHorario: texto })
+  }
+
+  return (
+    <div className="mt-6 space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          Nome do evento / feira
+          <input
+            placeholder="Ex: Feira do Largo"
+            value={config.feiraNome}
+            onChange={(e) => onAtualizar({ feiraNome: e.target.value })}
+            className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
+          />
+        </label>
+
+        <LocalFeiraAutocomplete
+          value={config.feiraLocal}
+          cidade={config.cidade}
+          estado={config.estado}
+          onChange={(novoLocal) => onAtualizar({ feiraLocal: novoLocal })}
+        />
+      </div>
+
+      {/* Seletor de 1 dia ou intervalo de datas */}
+      <div className="rounded-2xl border border-current/10 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold uppercase tracking-wider opacity-75">
+            Participação nos dias da feira
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setApenasUmDia(true)
+                sincronizarDatas(true, dataInicio, dataFim)
+              }}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                apenasUmDia ? 'bg-[#e6653e] text-white' : 'border border-current/20 opacity-75'
+              }`}
+            >
+              Apenas 1 dia
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setApenasUmDia(false)
+                sincronizarDatas(false, dataInicio, dataFim)
+              }}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                !apenasUmDia ? 'bg-[#e6653e] text-white' : 'border border-current/20 opacity-75'
+              }`}
+            >
+              De dia X até dia Y
+            </button>
+          </div>
+        </div>
+
+        <div className={`mt-4 grid gap-4 ${apenasUmDia ? 'sm:grid-cols-1 max-w-xs' : 'sm:grid-cols-2'}`}>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            {apenasUmDia ? 'Data da feira' : 'Data inicial (De)'}
+            <input
+              type="date"
+              value={dataInicio}
+              onChange={(e) => {
+                const novaData = e.target.value
+                setDataInicio(novaData)
+                sincronizarDatas(apenasUmDia, novaData, dataFim)
+              }}
+              className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
+            />
+          </label>
+
+          {!apenasUmDia && (
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              Data final (Até)
+              <input
+                type="date"
+                min={dataInicio || undefined}
+                value={dataFim}
+                onChange={(e) => {
+                  const novaDataFim = e.target.value
+                  setDataFim(novaDataFim)
+                  sincronizarDatas(false, dataInicio, novaDataFim)
+                }}
+                className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
+              />
+            </label>
+          )}
+        </div>
+
+        {/* Seletor de horário */}
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Horário de início
+            <input
+              type="time"
+              value={horaInicio}
+              onChange={(e) => {
+                const novoIni = e.target.value
+                setHoraInicio(novoIni)
+                sincronizarHorarios(novoIni, horaFim)
+              }}
+              className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Horário de encerramento
+            <input
+              type="time"
+              value={horaFim}
+              onChange={(e) => {
+                const novoFim = e.target.value
+                setHoraFim(novoFim)
+                sincronizarHorarios(horaInicio, novoFim)
+              }}
+              className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
+            />
+          </label>
+        </div>
+
+        {/* Prévia exata do que será exibido no card da vitrine */}
+        <div className="mt-4 rounded-xl bg-current/[0.04] px-3.5 py-2.5 text-xs">
+          <span className="font-bold opacity-70">Prévia no card da vitrine: </span>
+          <span className="font-semibold">
+            {config.feiraDias || 'Selecione a data'} · {config.feiraHorario || 'Selecione o horário'}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export function ConfiguracoesPage({
@@ -232,8 +417,13 @@ export function ConfiguracoesPage({
         </section>
 
         <section className="rounded-3xl border border-current/10 p-6 sm:p-8" style={cardBgStyle}>
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-2xl font-bold">Agenda de Feira</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-2xl font-bold">Agenda de Feira</h2>
+              <p className="mt-1 text-xs opacity-70">
+                Selecione datas, horários e local de forma padronizada para evitar erros de digitação.
+              </p>
+            </div>
             <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold">
               <input
                 type="checkbox"
@@ -244,45 +434,7 @@ export function ConfiguracoesPage({
             </label>
           </div>
 
-          {config.feiraAtiva && (
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                Nome do evento / feira
-                <input
-                  value={config.feiraNome}
-                  onChange={(e) => atualizarConfig({ feiraNome: e.target.value })}
-                  className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                Dias e data
-                <input
-                  value={config.feiraDias}
-                  onChange={(e) => atualizarConfig({ feiraDias: e.target.value })}
-                  className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                Horário
-                <input
-                  value={config.feiraHorario}
-                  onChange={(e) => atualizarConfig({ feiraHorario: e.target.value })}
-                  className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                Local / Box
-                <input
-                  value={config.feiraLocal}
-                  onChange={(e) => atualizarConfig({ feiraLocal: e.target.value })}
-                  className="rounded-xl border border-current/15 bg-transparent px-4 py-2.5 outline-none"
-                />
-              </label>
-            </div>
-          )}
+          {config.feiraAtiva && <AgendaFeiraCampos config={config} onAtualizar={atualizarConfig} />}
         </section>
 
         <section className="rounded-3xl border border-current/10 p-6 sm:p-8" style={cardBgStyle}>

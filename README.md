@@ -58,22 +58,6 @@ O sistema é dividido em duas aplicações que se comunicam via API REST:
 * **Frontend:** React, TypeScript, Vite, React Router e Tailwind CSS.
 * **Backend:** Node.js, Express, SQLite (`sqlite` / `sqlite3`), JWT (`jsonwebtoken`), `bcryptjs` e upload de arquivos com `multer`.
 
-```text
-barraquinha/
-├── barraquinha_backend/       # API REST + SQLite + uploads de imagens
-│   ├── src/
-│   │   ├── database.js        # Criação e conexão com barraquinha.db
-│   │   ├── middleware/auth.js # Verificação do token JWT
-│   │   ├── routes/            # Rotas de auth, artesãos e produtos
-│   │   └── server.js          # Servidor Express, /api/upload e seed inicial
-│   └── package.json
-└── src/                       # Aplicação web React (frontend)
-    ├── pages/                 # Home, Vitrine, Cadastro, Login e Configurações
-    ├── components/            # Menu lateral, SVG da barraquinha e seletores
-    ├── services/api.ts        # Cliente HTTP para comunicação com o backend
-    └── App.tsx
-```
-
 ---
 
 ## Como Rodar Localmente

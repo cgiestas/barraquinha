@@ -370,6 +370,10 @@
   background: #294b3b;
 }
 
+.avatar-art:has(img)::after {
+  display: none;
+}
+
 .avatar-art span {
   position: relative;
   z-index: 2;

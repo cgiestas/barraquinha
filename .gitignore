@@ -1,1 +1,33 @@
-node_modules
+# Dependências e builds
+node_modules/
+frontend/node_modules/
+barraquinha_backend/node_modules/
+frontend/dist/
+dist/
+*.tsbuildinfo
+
+# Variáveis de ambiente e segredos
+.env
+.env.*
+!.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+barraquinha_backend/.env
+barraquinha_backend/.env.*
+!barraquinha_backend/.env.example
+
+# Banco de dados local e uploads
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+barraquinha_backend/*.db
+barraquinha_backend/uploads/*
+!barraquinha_backend/uploads/.gitkeep
+
+# Logs e sistema operacional
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

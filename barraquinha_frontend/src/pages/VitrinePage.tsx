@@ -4,12 +4,13 @@ import produtosImg from '../assets/produtos-artesanais.png'
 import { Icon } from '../components/Icon'
 import { SideMenu } from '../components/SideMenu'
 import { api } from '../services/api'
-import type { Artesao, IconName, Produto } from '../types/barraquinha'
+import type { Artesao, ConfigBarraquinha, IconName, Produto } from '../types/barraquinha'
 
 interface VitrinePageProps {
   artesao: Artesao
   usuarioLogado: Artesao | null
   onLogout: () => void
+  onUpdateConfig: (artesaoId: string, novaConfig: ConfigBarraquinha) => Promise<void>
   onAddProduct: (artesaoId: string, novo: Omit<Produto, 'id'>) => Promise<void>
   onEditProduct: (artesaoId: string, produtoAtualizado: Produto) => Promise<void>
   onRemoveProduct: (artesaoId: string, produtoId: string) => Promise<void>
@@ -68,6 +69,7 @@ export function VitrinePage({
   artesao,
   usuarioLogado,
   onLogout,
+  onUpdateConfig,
   onAddProduct,
   onEditProduct,
   onRemoveProduct,
@@ -83,6 +85,7 @@ export function VitrinePage({
   const [menuOpen, setMenuOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('Todos')
+  const [enviandoAvatar, setEnviandoAvatar] = useState(false)
 
   const [formAberto, setFormAberto] = useState(false)
   const [nomePeca, setNomePeca] = useState('')
@@ -113,6 +116,20 @@ export function VitrinePage({
       return bateCategoria && bateTexto
     })
   }, [filter, products, query])
+
+  const handleTrocarAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setEnviandoAvatar(true)
+    try {
+      const url = await api.uploadImagem(file)
+      await onUpdateConfig(artesao.id, { ...config, avatarUrl: url })
+    } finally {
+      setEnviandoAvatar(false)
+      e.target.value = ''
+    }
+  }
 
   const handleCadastrarPeca = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -266,15 +283,34 @@ export function VitrinePage({
 
         <section className="profile-shell">
           <div className="profile-orbit">
-            <div className="avatar-frame">
-              <div className="avatar-art" aria-label={`Avatar de ${config.nomeMarca}`}>
-                {config.avatarUrl ? (
-                  <img src={config.avatarUrl} alt={config.nomeMarca} className="h-full w-full object-cover" />
-                ) : (
-                  <span>{inicialMarca}</span>
-                )}
+            {ehDonoDaBarraquinha ? (
+              <label
+                className="avatar-frame group relative block cursor-pointer"
+                title="Clique para alterar a foto de perfil da barraquinha"
+              >
+                <div className="avatar-art" aria-label={`Avatar de ${config.nomeMarca}`}>
+                  {config.avatarUrl ? (
+                    <img src={config.avatarUrl} alt={config.nomeMarca} className="h-full w-full object-cover" />
+                  ) : (
+                    <span>{inicialMarca}</span>
+                  )}
+                </div>
+                <span className="absolute inset-2 z-10 grid place-items-center rounded-full bg-black/55 px-2 text-center text-xs font-bold text-white opacity-0 transition group-hover:opacity-100">
+                  {enviandoAvatar ? 'Enviando...' : 'Alterar foto'}
+                </span>
+                <input type="file" accept="image/*" onChange={handleTrocarAvatar} className="hidden" />
+              </label>
+            ) : (
+              <div className="avatar-frame">
+                <div className="avatar-art" aria-label={`Avatar de ${config.nomeMarca}`}>
+                  {config.avatarUrl ? (
+                    <img src={config.avatarUrl} alt={config.nomeMarca} className="h-full w-full object-cover" />
+                  ) : (
+                    <span>{inicialMarca}</span>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
             <span className="online-dot" title="Aceitando encomendas" />
           </div>
 

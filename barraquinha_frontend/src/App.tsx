@@ -19,6 +19,7 @@ interface VitrineRouteWrapperProps {
   carregando: boolean
   usuarioLogado: Artesao | null
   onLogout: () => void
+  onUpdateConfig: (artesaoId: string, novaConfig: ConfigBarraquinha) => Promise<void>
   onAddProduct: (artesaoId: string, novo: Omit<Produto, 'id'>) => Promise<void>
   onEditProduct: (artesaoId: string, produtoAtualizado: Produto) => Promise<void>
   onRemoveProduct: (artesaoId: string, produtoId: string) => Promise<void>
@@ -33,6 +34,7 @@ function VitrineRouteWrapper({
   carregando,
   usuarioLogado,
   onLogout,
+  onUpdateConfig,
   onAddProduct,
   onEditProduct,
   onRemoveProduct,
@@ -118,6 +120,7 @@ function VitrineRouteWrapper({
         artesao={artesao}
         usuarioLogado={usuarioLogado}
         onLogout={onLogout}
+        onUpdateConfig={onUpdateConfig}
         onAddProduct={onAddProduct}
         onEditProduct={onEditProduct}
         onRemoveProduct={onRemoveProduct}
@@ -200,7 +203,6 @@ export default function App() {
   }
 
   const handleChangeConfig = async (artesaoId: string, novaConfig: ConfigBarraquinha) => {
-    // Atualiza otimisticamente na tela e persiste no backend
     setArtesaos((prev) => prev.map((a) => (a.id === artesaoId ? { ...a, config: novaConfig } : a)))
     try {
       const atualizado = await api.atualizarConfig(artesaoId, novaConfig)
@@ -275,6 +277,7 @@ export default function App() {
               carregando={carregando}
               usuarioLogado={usuarioLogado}
               onLogout={handleLogout}
+              onUpdateConfig={handleChangeConfig}
               onAddProduct={handleAddProduct}
               onEditProduct={handleEditProduct}
               onRemoveProduct={handleRemoveProduct}
